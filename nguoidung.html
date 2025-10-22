@@ -1,0 +1,45 @@
+<h2 class="mb-3 text-center">👤 Danh sách người dùng</h2>
+<div id="nguoidung_ds" class="table-responsive"></div>
+
+<script>
+fetch("http://localhost:3000/users")
+  .then(res => res.json())
+  .then(data => {
+    if (!data.length) {
+      document.getElementById("nguoidung_ds").innerHTML = "<p>Chưa có người dùng nào.</p>";
+      return;
+    }
+
+    let html = `
+      <table class="table table-striped align-middle">
+        <thead class="table-primary">
+          <tr>
+            <th>ID</th>
+            <th>Họ tên</th>
+            <th>Email</th>
+            <th>Mật khẩu</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+
+    data.forEach(u => {
+      html += `
+        <tr>
+          <td>${u.id}</td>
+          <td>${u.ho_ten}</td>
+          <td>${u.email}</td>
+          <td>${u.mat_khau}</td>
+        </tr>
+      `;
+    });
+
+    html += `</tbody></table>`;
+    document.getElementById("nguoidung_ds").innerHTML = html;
+  })
+  .catch(err => {
+    document.getElementById("nguoidung_ds").innerHTML =
+      "<p class='text-danger'>❌ Lỗi khi tải danh sách người dùng!</p>";
+    console.error(err);
+  });
+</script>

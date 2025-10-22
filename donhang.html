@@ -1,0 +1,236 @@
+<h2 class="mb-3 text-center">🛒 Danh sách đơn hàng</h2>
+<div id="donhang_msg" class="mb-2"></div>
+<div id="donhang_ds" class="table-responsive"></div>
+
+<style>
+  /* Một chút style cho bảng chi tiết */
+  .order-items { background:#fafafa; padding:10px; border-radius:6px; margin-top:8px; }
+  .item-row { display:flex; gap:12px; padding:6px 0; border-bottom:1px solid #eee; }
+  .item-row:last-child { border-bottom:none; }
+  .muted { color:#666; font-size:0.95rem; }
+  .small { font-size:0.9rem; }
+</style>
+
+<script>
+(async function(){
+  const apiOrders = "http://localhost:3000/don_hang";
+  const apiOrderDetails = "http://localhost:3000/don_hang_chi_tiet";
+  const apiUsers = "http://localhost:3000/users"; // optional
+
+  const msgEl = document.getElementById("donhang_msg");
+  const container = document.getElementById("donhang_ds");
+
+  try {
+    // Fetch all required endpoints in parallel (users optional)
+    const [resOrders, resDetails, resUsers] = await Promise.allSettled([
+      fetch(apiOrders),
+      fetch(apiOrderDetails),
+      fetch(apiUsers)
+    ]);
+
+    if (resOrders.status !== "fulfilled" || !resOrders.value.ok) {
+      throw new Error("Không thể tải dữ liệu đơn hàng từ server.");
+    }
+    const orders = await resOrders.value.json();
+
+    // order details may exist or not
+    let details = [];
+    if (resDetails.status === "fulfilled" && resDetails.value.ok) {
+      details = await resDetails.value.json();
+    }
+
+    // users mapping if available
+    let users = [];
+    if (resUsers.status === "fulfilled" && resUsers.value.ok) {
+      users = await resUsers.value.json();
+    }
+
+    // create map: orderId -> array of items
+    const itemsByOrder = {};
+    details.forEach(it => {
+      const id_dh = it.id_dh ?? it.idDh ?? it.id; // tolerate fields
+      if (!id_dh) return;
+      if (!itemsByOrder[id_dh]) itemsByOrder[id_dh] = [];
+      itemsByOrder[id_dh].push(it);
+    });
+
+    // create user map id -> name (users might have id, ho_ten or ten, etc.)
+    const userMap = {};
+    users.forEach(u => {
+      const uid = u.id ?? u._id;
+      const name = u.ho_ten ?? u.ten ?? u.username ?? u.name ?? "";
+      if (uid) userMap[String(uid)] = name;
+    });
+
+    // If orders is empty
+    if (!Array.isArray(orders) || orders.length === 0) {
+      container.innerHTML = "<div class='alert alert-info'>Chưa có đơn hàng nào.</div>";
+      return;
+    }
+
+    // Build table rows
+    let html = `
+      <table class="table table-striped table-hover align-middle">
+        <thead class="table-primary">
+          <tr>
+            <th style="width:120px">ID</th>
+            <th>Khách hàng</th>
+            <th style="width:120px">Số mặt hàng</th>
+            <th style="width:160px">Tổng tiền</th>
+            <th style="width:160px">Ngày</th>
+            <th style="width:140px">Tình trạng</th>
+            <th style="width:140px">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+
+    // helper to parse number-like strings
+    const toNumber = v => {
+      if (v === null || v === undefined || v === "") return 0;
+      if (typeof v === "number") return v;
+      // Remove non-digits except dot
+      const num = Number(String(v).replace(/[^\d.-]/g, ""));
+      return isNaN(num) ? 0 : num;
+    };
+
+    // build rows
+    orders.forEach(order => {
+      // support both shapes: some records have id_kh/id_sp/so_luong etc,
+      // some are customer-like objects with ho_ten,dia_chi,...
+      const id = order.id ?? order._id ?? "";
+      const id_kh = order.id_kh ?? order.idkh ?? null;
+      const ho_ten = order.ho_ten ?? order.ten_kh ?? order.ten ?? null;
+      const dia_chi = order.dia_chi ?? order.address ?? "";
+      const dien_thoai = order.dien_thoai ?? order.phone ?? "";
+      const ngay = order.ngay ?? order.date ?? null;
+
+      // items from details
+      const items = itemsByOrder[id] || [];
+
+      // compute total: prefer per-item gia/gia_ban field; fallback to id_sp/so_luong * 0
+      let total = 0;
+      let itemsCount = 0;
+      items.forEach(it => {
+        // possible fields: gia, gia_ban, so_luong (string), so_luong number
+        const qty = toNumber(it.so_luong ?? it.soLuong ?? it.quantity ?? 0);
+        const price = toNumber(it.gia ?? it.gia_ban ?? it.gia_ban ?? it.price ?? 0);
+        total += qty * price;
+        itemsCount += qty;
+      });
+
+      // If no detail items but order itself has id_sp and so_luong, try to use those
+      if (items.length === 0 && (order.id_sp || order.so_luong)) {
+        const qty = toNumber(order.so_luong);
+        const price = toNumber(order.gia) || 0;
+        itemsCount = qty;
+        total = qty * price;
+      }
+
+      // If still zero total, try to see if there is a 'tong_tien' field
+      if (total === 0) {
+        total = toNumber(order.tong_tien ?? order.tongTien ?? 0);
+      }
+
+      // customer display: prefer ho_ten from order, else from users map by id_kh, else show id_kh
+      let customerDisplay = ho_ten;
+      if (!customerDisplay) {
+        if (id_kh && userMap[String(id_kh)]) customerDisplay = userMap[String(id_kh)];
+        else if (id_kh) customerDisplay = `#${id_kh}`;
+        else customerDisplay = (order.email || order.ten_kh || "Khách vãng lai");
+      }
+
+      // short info string
+      const info = dia_chi ? `<div class="muted small">${dia_chi}</div>` : "";
+      const phone = dien_thoai ? `<div class="muted small">☎ ${dien_thoai}</div>` : "";
+
+      // status badge class
+      const status = (order.tinh_trang ?? order.trang_thai ?? order.tinh_trang ?? "Chưa rõ");
+      const badgeClass = status === "Đã giao" ? "bg-success" :
+                         status === "Đang giao" ? "bg-warning text-dark" :
+                         status === "Đang xử lý" ? "bg-info text-dark" : "bg-secondary";
+
+      html += `
+        <tr data-order-id="${id}">
+          <td><strong>${id}</strong></td>
+          <td>
+            <div>${customerDisplay}</div>
+            ${phone}
+            ${info}
+          </td>
+          <td class="text-center">${itemsCount || 0}</td>
+          <td class="text-end"><strong>${total ? total.toLocaleString('vi-VN') + ' ₫' : '-'}</strong></td>
+          <td class="small">${ngay ? new Date(ngay).toLocaleDateString() : '-'}</td>
+          <td><span class="badge ${badgeClass}">${status}</span></td>
+          <td>
+            <button class="btn btn-sm btn-outline-primary" onclick="toggleDetails('${id}', this)">Xem chi tiết</button>
+          </td>
+        </tr>
+      `;
+    });
+
+    html += `</tbody></table>`;
+    container.innerHTML = html;
+
+    // append detail containers (hidden) after table rows
+    // We'll build map of itemsByOrder already done; find each table row and insert a details row after it.
+    const tbody = container.querySelector('tbody');
+    Array.from(tbody.querySelectorAll('tr[data-order-id]')).forEach(tr => {
+      const oid = tr.getAttribute('data-order-id');
+      const items = itemsByOrder[oid] || [];
+
+      const detailRow = document.createElement('tr');
+      detailRow.className = 'order-detail-row';
+      detailRow.style.display = 'none';
+      const td = document.createElement('td');
+      td.colSpan = 7;
+
+      if (items.length === 0) {
+        td.innerHTML = `<div class="order-items"><div class="muted">Không có dữ liệu chi tiết đơn hàng.</div></div>`;
+      } else {
+        // build items html
+        let itemsHtml = `<div class="order-items">`;
+        items.forEach(it => {
+          const name = it.ten_sp ?? it.tenSP ?? it.name ?? `Sản phẩm #${it.id_sp ?? it.idsp ?? ''}`;
+          const qty = toNumber(it.so_luong ?? it.so_luong ?? 0);
+          const price = toNumber(it.gia ?? it.gia_ban ?? it.price ?? 0);
+          itemsHtml += `
+            <div class="item-row">
+              <div style="flex:2"><strong>${name}</strong></div>
+              <div style="flex:1" class="text-center">x ${qty}</div>
+              <div style="flex:1" class="text-end">${price ? price.toLocaleString('vi-VN') + ' ₫' : '-'}</div>
+              <div style="flex:1" class="text-end muted">Thành tiền: ${(qty*price).toLocaleString('vi-VN')} ₫</div>
+            </div>
+          `;
+        });
+        itemsHtml += `</div>`;
+        td.innerHTML = itemsHtml;
+      }
+
+      detailRow.appendChild(td);
+      tr.parentNode.insertBefore(detailRow, tr.nextSibling);
+    });
+
+    // expose toggle function globally
+    window.toggleDetails = function(orderId, btn) {
+      // find the tr with data-order-id
+      const tr = container.querySelector(`tr[data-order-id="${orderId}"]`);
+      if (!tr) return;
+      const detailRow = tr.nextElementSibling;
+      if (!detailRow || !detailRow.classList.contains('order-detail-row')) return;
+      if (detailRow.style.display === 'none') {
+        detailRow.style.display = '';
+        btn.textContent = 'Ẩn chi tiết';
+      } else {
+        detailRow.style.display = 'none';
+        btn.textContent = 'Xem chi tiết';
+      }
+    };
+
+  } catch (err) {
+    console.error("Lỗi khi tải dữ liệu đơn hàng:", err);
+    msgEl.innerHTML = `<div class="alert alert-danger">⚠️ Lỗi tải đơn hàng: ${err.message}</div>`;
+    container.innerHTML = "";
+  }
+})();
+</script>

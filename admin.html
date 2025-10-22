@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin - A7 Store</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: "Poppins", sans-serif;
+    }
+
+    body {
+      display: flex;
+      min-height: 100vh;
+      background-color: #f4f6f9;
+      margin: 0;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 250px;
+      background: linear-gradient(180deg, #002f63, #005b96);
+      color: white;
+      padding: 20px 0;
+      position: fixed;
+      height: 100vh;
+    }
+
+    .sidebar h2 {
+      text-align: center;
+      font-weight: 700;
+      margin-bottom: 30px;
+    }
+
+    .sidebar a {
+      display: block;
+      padding: 12px 25px;
+      color: white;
+      text-decoration: none;
+      transition: 0.3s;
+    }
+
+    .sidebar a:hover, .sidebar a.active {
+      background-color: #014f85;
+      border-left: 5px solid #00bcd4;
+    }
+
+    /* Main content */
+    .main {
+      margin-left: 250px;
+      flex: 1;
+      padding: 20px 40px;
+    }
+
+    .topbar {
+      background: white;
+      padding: 15px 25px;
+      border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      margin-bottom: 30px;
+    }
+
+    .topbar h3 {
+      margin: 0;
+      color: #002f63;
+      font-weight: 700;
+    }
+
+    .topbar .user {
+      font-weight: 600;
+      color: #555;
+    }
+
+    .btn-add {
+      background: #005b96;
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      margin-bottom: 15px;
+      transition: 0.3s;
+    }
+
+    .btn-add:hover {
+      background: #003f6d;
+    }
+
+    footer {
+      text-align: center;
+      color: #777;
+      font-size: 14px;
+      margin-top: 40px;
+    }
+
+    main {
+      transition: opacity 0.3s ease;
+      min-height: 400px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <h2>Admin Panel</h2>
+    <a href="#" class="active" onclick="hien_ds_loai(this)">📦 Danh sách loại</a>
+<a href="#" onclick="hien_ds_san_pham()">🛍️ Sản phẩm</a>
+
+    <a href="#" onclick="loadPage('loai_them.html', this)">➕ Thêm loại</a>
+    <a href="#" onclick="loadPage('loai_ds.html', this)">📦 Danh sách loại</a>
+    
+    <a href="#" onclick="loadPage('nguoidung.html', this)">👤 Người dùng</a>
+<a href="#" onclick="loadPage('donhang.html', this)">🛒 Đơn hàng</a>
+<a href="#" onclick="loadPage('thongke.html', this)">📈 Thống kê</a>
+
+
+    <a href="#" onclick="loadPage('caidat.html', this)">⚙️ Cài đặt</a>
+    <a href="../index.html">🏠 Về trang chủ</a>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main">
+    <div class="topbar">
+      <h3>Trang quản trị - a7Store</h3>
+      <div class="user">Xin chào, Admin!</div>
+    </div>
+
+    <button class="btn-add" onclick="loadPage('loai_them.html', this)">+ Thêm sản phẩm mới</button>
+
+    <main id="content">Đang tải nội dung...</main>
+
+    <footer>
+      © 2025 Đoàn Thái Bảo Store | All Rights Reserved
+    </footer>
+  </div>
+
+  <!-- JS -->
+  <script src="ham.js"></script>
+  <script>
+    async function loadPage(file, element) {
+    const sidebarLinks = document.querySelectorAll(".sidebar a");
+    sidebarLinks.forEach(a => a.classList.remove("active"));
+    if (element && element.classList) element.classList.add("active");
+
+    const content = document.getElementById("content");
+    content.style.opacity = 0.3;
+    content.innerHTML = "Đang tải nội dung...";
+
+    try {
+      const res = await fetch(file);
+      if (!res.ok) throw new Error("Không thể tải file");
+      const html = await res.text();
+      content.innerHTML = html;
+      content.style.opacity = 1;
+
+      // 🔄 Kích hoạt lại các <script> bên trong trang con
+      const scripts = content.querySelectorAll("script");
+      for (const oldScript of scripts) {
+        const newScript = document.createElement("script");
+        if (oldScript.src) newScript.src = oldScript.src;
+        if (oldScript.type) newScript.type = oldScript.type;
+        newScript.textContent = oldScript.textContent;
+        document.body.appendChild(newScript);
+        oldScript.remove();
+      }
+
+    } catch (err) {
+      console.error(err);
+      content.innerHTML = "<p style='color:red'>⚠️ Không thể tải trang!</p>";
+      content.style.opacity = 1;
+    }
+  }
+
+  // 🚀 Khi load trang admin -> tự mở trang danh sách sản phẩm
+  document.addEventListener("DOMContentLoaded", () => {
+    loadPage("loai_ds.html");
+  });
+</script>
+</body>
+</html>

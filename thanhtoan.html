@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-store" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thanh toán</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Poppins", sans-serif;
+      background: linear-gradient(135deg, #a8edea, #fed6e3);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    main { width: 100%; max-width: 450px; padding: 20px; }
+
+    .formthanhtoan {
+      background: #fff;
+      border-radius: 15px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+      padding: 30px 25px;
+      animation: fadeIn 1s ease-in-out;
+    }
+
+    .formthanhtoan h2 {
+      text-align: center;
+      margin-bottom: 25px;
+      color: #333;
+      font-size: 24px;
+    }
+
+    .formthanhtoan p { margin-bottom: 15px; font-size: 16px; color: #555; }
+
+    .formthanhtoan input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 15px;
+      transition: 0.3s;
+    }
+
+    .formthanhtoan input[type="text"]:focus {
+      border-color: #4CAF50;
+      outline: none;
+      box-shadow: 0 0 5px rgba(76, 175, 80, 0.5);
+    }
+
+    #btntt {
+      width: 100%;
+      background: #4CAF50;
+      color: #fff;
+      border: none;
+      padding: 12px;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    #btntt:hover { background: #45a049; transform: scale(1.03); }
+    #btntt:active { transform: scale(0.97); }
+
+    .success-container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 5px 25px rgba(0,0,0,0.2);
+      text-align: center;
+      padding: 40px 30px;
+      animation: fadeIn 1s ease-in-out;
+    }
+
+    .success-icon {
+      font-size: 80px;
+      color: #4CAF50;
+      animation: bounce 1s ease infinite alternate;
+    }
+
+    .success-title {
+      font-size: 28px;
+      color: #333;
+      margin: 20px 0 10px;
+    }
+
+    .success-message {
+      color: #555;
+      font-size: 16px;
+      margin-bottom: 30px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes bounce {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(-8px); }
+    }
+  </style>
+</head>
+<body>
+  <main></main>
+
+  <script>
+    // Nếu giỏ hàng trống → quay về trang chủ
+    let cart = JSON.parse(localStorage.getItem("cart")) || [];
+    if(cart.length === 0){
+      window.location.replace("index.html");
+    }
+
+    const hienformthanhtoan = () => {
+        let str = `
+            <p>Họ tên: <input type='text' id='ho_ten'></p>
+            <p>Địa chỉ: <input type='text' id='dia_chi'></p>
+            <p>Điện thoại: <input type='text' id='dien_thoai'></p>
+            <p><button type="button" id="btntt" onclick="guithanhtoan()">Thanh toán</button></p>
+        `;
+
+        document.querySelector("main").innerHTML = `
+        <div class="formthanhtoan">
+            <h2>THANH TOÁN ĐƠN HÀNG</h2>
+            <form id="formthanhtoan">
+                ${str}
+            </form>
+        </div>`;
+    }
+
+    const guithanhtoan = () => {
+        const ho_ten = document.getElementById('ho_ten').value.trim();
+        const dia_chi = document.getElementById('dia_chi').value.trim();
+        const dien_thoai = document.getElementById('dien_thoai').value.trim();
+
+        if (!ho_ten || !dia_chi || !dien_thoai) {
+            alert("❌ Vui lòng nhập đầy đủ thông tin!");
+            return;
+        }
+
+        let cart = JSON.parse(localStorage.getItem("cart"));
+        if (!cart || cart.length === 0) {
+            alert("❌ Giỏ hàng trống!");
+            return;
+        }
+
+        let don_hang = {
+            ho_ten: ho_ten,
+            dia_chi: dia_chi,
+            dien_thoai: dien_thoai,
+            ngay: new Date().toISOString()
+        };
+
+        fetch("http://localhost:3000/don_hang", {
+            method: 'POST',
+            body: JSON.stringify(don_hang),
+            headers: { 'Content-Type': 'application/json' }
+        })
+        .then(res => res.json())
+        .then(data_dh => {
+            const id_dh = data_dh.id;
+            let promises = cart.map(sp => {
+                let chitiet = {
+                    id_dh: id_dh,
+                    id_sp: sp.id,
+                    ten_sp: sp.ten_sp || sp.ten,
+                    so_luong: sp.so_luong,
+                    gia: sp.gia
+                };
+                return fetch("http://localhost:3000/don_hang_chi_tiet", {
+                    method: 'POST',
+                    body: JSON.stringify(chitiet),
+                    headers: { 'Content-Type': 'application/json' }
+                });
+            });
+            return Promise.all(promises).then(() => id_dh);
+        })
+        .then(id_dh => {
+            // Xóa giỏ hàng
+            localStorage.removeItem("cart");
+
+            // Hiển thị trang thanh toán thành công
+            document.querySelector("main").innerHTML = `
+                <div class="success-container">
+                    <div class="success-icon">✅</div>
+                    <h2 class="success-title">Thanh toán thành công!</h2>
+                    <p class="success-message">
+                        Cảm ơn bạn đã mua hàng tại <b>Shop T&A</b>.<br>
+                        Bạn sẽ được chuyển về trang chủ trong giây lát.
+                    </p>
+                </div>
+            `;
+
+            // Tự động chuyển về trang chủ và không quay lại trang thanh toán
+            setTimeout(() => {
+                window.location.replace("index.html");
+            }, 2000);
+        })
+        .catch(err => {
+            console.error(err);
+            
+            alert("❌ Lỗi khi lưu đơn hàng: " + err);
+        });
+    }
+
+    hienformthanhtoan();
+  </script>
+</body>
+</html>

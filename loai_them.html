@@ -1,0 +1,99 @@
+<h2>📦 Danh sách loại sản phẩm</h2>
+<div id="thongbao" class="mb-3 text-danger"></div>
+<p><button class="btn btn-primary" onclick="hien_form_them_loai()">+ Thêm loại mới</button></p>
+
+<table class="table table-bordered" border="1" cellpadding="5" cellspacing="0">
+  <thead>
+    <tr>
+      <th width="60">ID</th>
+      <th>Tên loại</th>
+      <th width="120">Thao tác</th>
+    </tr>
+  </thead>
+  <tbody id="dsloai"></tbody>
+</table>
+
+<script>
+  const API_LOAI = "http://localhost:3000/loai";
+
+  // 📦 Hàm hiển thị danh sách loại
+  async function hien_ds_loai() {
+    const tbody = document.getElementById("dsloai");
+    const thongbao = document.getElementById("thongbao");
+    tbody.innerHTML = "<tr><td colspan='3'>Đang tải...</td></tr>";
+
+    try {
+      const res = await fetch(API_LOAI);
+      const ds = await res.json();
+
+      if (!Array.isArray(ds) || ds.length === 0) {
+        tbody.innerHTML = "<tr><td colspan='3' class='text-center'>Chưa có loại nào!</td></tr>";
+        return;
+      }
+
+      tbody.innerHTML = ds.map(loai => `
+        <tr>
+          <td>${loai.id}</td>
+          <td>${loai.ten_loai}</td>
+          <td>
+            <button class="btn btn-danger btn-sm" onclick="xoa_loai(${loai.id})">Xóa</button>
+          </td>
+        </tr>
+      `).join("");
+
+    } catch (err) {
+      thongbao.textContent = "⚠️ Không thể tải danh sách loại!";
+    }
+  }
+
+  // ❌ Xóa loại
+  async function xoa_loai(id) {
+    if (!confirm("Bạn có chắc muốn xóa loại này không?")) return;
+    try {
+      await fetch(`${API_LOAI}/${id}`, { method: "DELETE" });
+      alert("🗑️ Đã xóa loại!");
+      hien_ds_loai();
+    } catch (err) {
+      alert("❌ Lỗi khi xóa loại!");
+    }
+  }
+
+  // ➕ Form thêm loại
+  function hien_form_them_loai() {
+    const main = document.querySelector("main") || document.getElementById("content");
+    main.innerHTML = `
+      <h2>➕ Thêm loại sản phẩm</h2>
+      <div class="mb-3">
+        <label class="form-label">Tên loại</label>
+        <input type="text" id="ten_loai" class="form-control" placeholder="Nhập tên loại...">
+      </div>
+      <button class="btn btn-success" onclick="them_loai()">Lưu loại mới</button>
+      <button class="btn btn-secondary ms-2" onclick="loadPage('loai_ds.html')">Quay lại</button>
+    `;
+  }
+
+  // 🚀 Thêm loại mới
+  async function them_loai() {
+    const ten_loai = document.getElementById("ten_loai").value.trim();
+    if (ten_loai === "") { alert("Vui lòng nhập tên loại!"); return; }
+
+    try {
+      const res = await fetch(API_LOAI, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ten_loai })
+      });
+      if (res.ok) {
+        alert("✅ Đã thêm loại mới!");
+        loadPage("loai_ds.html");
+      } else {
+        alert("❌ Không thể thêm loại!");
+      }
+    } catch (err) {
+      alert("❌ Lỗi kết nối đến server!");
+    }
+  }
+
+  // Tự động hiển thị danh sách khi trang được nạp
+  hien_ds_loai();
+</script>

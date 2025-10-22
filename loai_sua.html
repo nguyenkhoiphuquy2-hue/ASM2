@@ -1,0 +1,76 @@
+<!-- === FORM SỬA LOẠI (HIỆN TRONG ADMIN) === -->
+<script type="module">
+  const API_LOAI = "http://localhost:3000/loai";
+  async function safeJson(res) {
+    try {
+      const text = await res.text();
+      return text ? JSON.parse(text) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  // 🛠️ Hiển thị form sửa loại
+  async function hien_form_sua_loai(id) {
+    const main = document.querySelector("main") || document.getElementById("content");
+
+    try {
+      const res = await fetch(`${API_LOAI}/${id}`);
+      if (!res.ok) throw new Error("Không thể tải dữ liệu loại");
+      const loai = await safeJson(res);
+
+      // ✅ Dựng form
+      main.innerHTML = `
+        <div class="p-4 bg-white shadow rounded" style="max-width:500px; margin:auto;">
+          <h2 class="text-center text-primary mb-3">✏️ Sửa loại sản phẩm</h2>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Tên loại</label>
+            <input type="text" id="ten_loai" class="form-control" value="${loai.ten_loai || ''}" required>
+          </div>
+          <div class="d-grid gap-2">
+            <button class="btn btn-success" id="btn_luu">💾 Lưu thay đổi</button>
+            <button class="btn btn-secondary" id="btn_quaylai">⬅️ Quay lại</button>
+          </div>
+        </div>
+      `;
+
+      // ✅ Gán sự kiện
+      document.getElementById("btn_luu").onclick = () => capnhat_loai(id);
+      document.getElementById("btn_quaylai").onclick = () => loadPage("loai_ds.html");
+
+    } catch (err) {
+      console.error(err);
+      main.innerHTML = `<p class="text-danger text-center">⚠️ Không thể tải loại có ID ${id}</p>`;
+    }
+  }
+
+  // 💾 Cập nhật loại
+  async function capnhat_loai(id) {
+    const ten_loai = document.getElementById("ten_loai").value.trim();
+    if (ten_loai === "") {
+      alert("⚠️ Vui lòng nhập tên loại!");
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_LOAI}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ten_loai })
+      });
+
+      if (!res.ok) throw new Error("Không thể cập nhật loại!");
+      await safeJson(res); // Đọc để tránh lỗi token
+      alert("✅ Đã cập nhật thành công!");
+      loadPage("loai_ds.html");
+    } catch (err) {
+      alert("❌ Lỗi khi cập nhật loại!");
+      console.error(err);
+    }
+  }
+
+  // ✅ Tự động gọi form khi trang được mở với URL chứa ?id=xxx
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get("id");
+  if (id) hien_form_sua_loai(id);
+</script>

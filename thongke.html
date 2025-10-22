@@ -1,0 +1,23 @@
+<h2 class="mb-3 text-center">📊 Thống kê doanh thu</h2>
+<div id="thongke" class="p-4 bg-white rounded shadow-sm"></div>
+
+<script>
+Promise.all([
+  fetch("http://localhost:3000/san_pham").then(r => r.json()),
+  fetch("http://localhost:3000/don_hang").then(r => r.json())
+])
+.then(([sp, dh]) => {
+  const tongSP = sp.length;
+  const tongDH = dh.length;
+  const tongDoanhThu = dh.reduce((sum, d) => sum + d.tong_tien, 0);
+
+  document.getElementById("thongke").innerHTML = `
+    <p><strong>Tổng số sản phẩm:</strong> ${tongSP}</p>
+    <p><strong>Tổng số đơn hàng:</strong> ${tongDH}</p>
+    <p><strong>Tổng doanh thu:</strong> ${tongDoanhThu.toLocaleString('vi')}₫</p>
+  `;
+})
+.catch(err => {
+  document.getElementById("thongke").innerHTML = "<p class='text-danger'>Không thể tải thống kê!</p>";
+});
+</script>

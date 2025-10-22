@@ -1,0 +1,106 @@
+<h2 class="mb-3">Quản trị loại sản phẩm</h2>
+<button class="btn btn-primary mb-3" onclick="loadPage('loai_them.html')">+ Thêm loại</button>
+
+<div id="ds_loai" class="table-responsive"></div>
+
+<script type="module">
+  import { laydsloai, xoaloai } from "./module_loai.js";
+
+  // ✅ Sửa: đảm bảo loadPage hoạt động trong module
+  window.loadPage = async function (file) {
+    const main = document.getElementById("content");
+    if (!main) {
+      alert("Không tìm thấy vùng hiển thị nội dung!");
+      return;
+    }
+
+    // ⚙️ Hỗ trợ truyền tham số (VD: loai_sua.html?id=3)
+    const [page, query] = file.split("?");
+    const res = await fetch(page);
+    if (!res.ok) {
+      main.innerHTML = `<p class="text-danger text-center">Không thể tải trang ${page}</p>`;
+      return;
+    }
+
+    const html = await res.text();
+    main.innerHTML = html;
+
+    // ✅ Nếu có query ?id=...
+    if (query) {
+      const params = new URLSearchParams(query);
+      const id = params.get("id");
+      // Truyền id vào global để trang loai_sua.html nhận được
+      window.currentEditId = id;
+    }
+
+    // ✅ Chạy lại các <script> của trang mới
+    main.querySelectorAll("script").forEach(oldScript => {
+      const s = document.createElement("script");
+      s.type = oldScript.type || "text/javascript";
+      s.textContent = oldScript.textContent;
+      document.body.appendChild(s);
+    });
+  };
+
+  // ✅ Hàm hiển thị danh sách loại sản phẩm
+  async function hienThiDS() {
+    try {
+      const ds = await laydsloai();
+
+      if (!ds || ds.length === 0) {
+        document.getElementById("ds_loai").innerHTML = `
+          <p class="text-center text-muted">Chưa có loại sản phẩm nào!</p>`;
+        return;
+      }
+
+      let html = `
+        <table class="table table-bordered table-hover align-middle">
+          <thead class="table-light">
+            <tr>
+              <th style="width:60px">STT</th>
+              <th>Tên loại</th>
+              <th style="width:180px">Hành động</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ds.map((loai, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td>${loai.ten_loai}</td>
+                <td>
+                  <button class="btn btn-warning btn-sm me-2"
+                    onclick="loadPage('loai_sua.html?id=${loai.id}')">
+                    ✏️ Sửa
+                  </button>
+                  <button class="btn btn-danger btn-sm" data-id="${loai.id}">
+                    🗑️ Xóa
+                  </button>
+                </td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      `;
+
+      document.getElementById("ds_loai").innerHTML = html;
+
+      // ✅ Xử lý nút Xóa
+      document.querySelectorAll(".btn-danger").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          if (confirm("Bạn có chắc muốn xóa loại này?")) {
+            const id = btn.getAttribute("data-id");
+            await xoaloai(id);
+            alert("Đã xóa loại thành công!");
+            hienThiDS();
+          }
+        });
+      });
+
+    } catch (err) {
+      document.getElementById("ds_loai").innerHTML =
+        `<p class="text-danger text-center">⚠️ Lỗi tải danh sách loại!</p>`;
+      console.error(err);
+    }
+  }
+
+  hienThiDS();
+</script>

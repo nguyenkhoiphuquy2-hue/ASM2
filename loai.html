@@ -1,0 +1,40 @@
+<body onload="hienheader(); hienmenu();">
+  <div class="container">
+
+    <!-- HEADER -->
+    <header></header>
+
+    <!-- MENU -->
+    <nav class="bg-secondary text-white d-flex gap-3 p-2" style="justify-content:center; font-weight:bold;"></nav>
+
+    <!-- MAIN -->
+    <main class="bg-light detail" id="maincontent">
+      <!-- Nội dung chi tiết sẽ được hiển thị bằng JS -->
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-dark text-white text-center py-3" style="height: 80px;">
+      <h6 class="m-0">
+        Đoàn Thái Bảo <br>
+        Email: doanthaibao@gmail.com
+      </h6>
+    </footer>
+  </div>
+
+  <!-- Gọi JS -->
+  <script src="function.js"></script>
+  <script>
+    // Lấy id từ URL: vd chitiet.html?id=5
+    const params = new URLSearchParams(window.location.search);
+    const id = Number(params.get('id'));
+    if (id) {
+      chitietsp(id);
+    } else {
+      document.querySelector("#maincontent").innerHTML = `
+        <div class="p-4 text-center">
+          <h4>⚠️ Không tìm thấy sản phẩm!</h4>
+          <a href="index.html" class="btn btn-primary mt-3">Quay lại trang chủ</a>
+        </div>`;
+    }
+  </script>
+</body>
